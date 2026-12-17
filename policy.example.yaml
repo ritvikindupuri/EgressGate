@@ -1,0 +1,115 @@
+# EgressGate Enterprise Agent Egress Policy
+version: "1.0"
+
+proxy:
+  listen_host: "127.0.0.1"
+  listen_port: 8080
+  control_host: "127.0.0.1"
+  control_port: 8440
+  max_request_bytes: 2097152 # 2 MiB max outbound payload per request
+  connect_timeout_sec: 10.0
+  request_timeout_sec: 30.0
+  block_ip_literals: true
+  block_private_networks: true
+  block_non_standard_ports: true
+  allowed_ports: [80, 443]
+  mitm_enabled: true
+  fail_closed_on_dlp: true
+
+dlp:
+  enabled: true
+  redact_audit_logs: true
+  # Block outbound requests containing raw vault secrets or common token prefixes
+  block_vault_secret_values: true
+  canary_tokens:
+    - "eg_canary_aws_AKIAIOSFODNN7EXAMPLE"
+    - "eg_canary_ghp_99999999999999999999"
+  patterns:
+    - name: "aws_access_key"
+      regex: "AKIA[0-9A-Z]{16}"
+    - name: "github_pat"
+      regex: "gh[pousr]_[A-Za-z0-9_]{20,}"
+    - name: "openai_key"
+      regex: "sk-(?:proj-)?[A-Za-z0-9_-]{20,}"
+    - name: "anthropic_key"
+      regex: "sk-ant-[A-Za-z0-9_-]{20,}"
+    - name: "private_key_pem"
+      regex: "-----BEGIN (?:RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----"
+    - name: "slack_token"
+      regex: "xox[baprs]-[0-9A-Za-z-]{10,}"
+
+# Host-side credential vault references (never exposed inside sandboxes)
+# Values are loaded from environment variables or an encrypted/JSON vault file on the host.
+credentials:
+  github_readonly:
+    env_var: "EGRESSGATE_CRED_GITHUB_TOKEN"
+    placeholder_prefix: "eg_ph_github_"
+    inject_header: "Authorization"
+    inject_format: "Bearer {secret}"
+    allowed_hosts: ["api.github.com", "uploads.github.com"]
+  openai_api:
+    env_var: "EGRESSGATE_CRED_OPENAI_KEY"
+    placeholder_prefix: "eg_ph_openai_"
+    inject_header: "Authorization"
+    inject_format: "Bearer {secret}"
+    allowed_hosts: ["api.openai.com"]
+  anthropic_api:
+    env_var: "EGRESSGATE_CRED_ANTHROPIC_KEY"
+    placeholder_prefix: "eg_ph_anthropic_"
+    inject_header: "x-api-key"
+    inject_format: "{secret}"
+    allowed_hosts: ["api.anthropic.com"]
+
+# Role-based egress rules (default deny)
+roles:
+  readonly-auditor:
+    description: "Read-only GitHub + LLM inference for security audit agents"
+    max_requests_per_session: 500
+    max_bytes_out_per_session: 10485760 # 10 MiB
+    rules:
+      - name: "github-read-repos"
+        hosts: ["api.github.com"]
+        methods: ["GET", "HEAD"]
+        path_regex: "^/(repos|orgs|users)/.*$"
+        inject_credential: "github_readonly"
+        require_mitm: true
+      - name: "pypi-read"
+        hosts: ["pypi.org", "files.pythonhosted.org"]
+        methods: ["GET", "HEAD"]
+        path_regex: "^/.*$"
+      - name: "openai-chat"
+        hosts: ["api.openai.com"]
+        methods: ["POST"]
+        path_regex: "^/v1/(chat/completions|responses|embeddings)$"
+        inject_credential: "openai_api"
+        require_mitm: true
+
+  triage-responder:
+    description: "Security triage agent allowed to read repos and comment on issues"
+    max_requests_per_session: 1000
+    max_bytes_out_per_session: 20971520 # 20 MiB
+    rules:
+      - name: "github-read-repos"
+        hosts: ["api.github.com"]
+        methods: ["GET", "HEAD"]
+        path_regex: "^/(repos|orgs|users)/.*$"
+        inject_credential: "github_readonly"
+        require_mitm: true
+      - name: "github-comment-issues"
+        hosts: ["api.github.com"]
+        methods: ["POST"]
+        path_regex: "^/repos/[^/]+/[^/]+/issues/[0-9]+/comments$"
+        inject_credential: "github_readonly"
+        require_mitm: true
+      - name: "anthropic-messages"
+        hosts: ["api.anthropic.com"]
+        methods: ["POST"]
+        path_regex: "^/v1/messages$"
+        inject_credential: "anthropic_api"
+        require_mitm: true
+
+  airgapped-local:
+    description: "Strict zero-egress role for deterministic offline tools"
+    max_requests_per_session: 0
+    max_bytes_out_per_session: 0
+    rules: []

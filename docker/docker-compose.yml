@@ -1,0 +1,48 @@
+services:
+  # Host-side egress proxy + credential broker (holds real API keys, faces internet)
+  egressgate-proxy:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      EGRESSGATE_CRED_GITHUB_TOKEN: "${EGRESSGATE_CRED_GITHUB_TOKEN:-}"
+      EGRESSGATE_CRED_OPENAI_KEY: "${EGRESSGATE_CRED_OPENAI_KEY:-}"
+      EGRESSGATE_CRED_ANTHROPIC_KEY: "${EGRESSGATE_CRED_ANTHROPIC_KEY:-}"
+      EGRESSGATE_ADMIN_TOKEN: "${EGRESSGATE_ADMIN_TOKEN:-change-me-admin-token}"
+    volumes:
+      - ../policy.example.yaml:/app/policy.yaml:ro
+      - egressgate-ca:/app/.egressgate/ca
+    ports:
+      - "127.0.0.1:8440:8440"
+    networks:
+      - sandbox-internal
+      - internet-egress
+
+  # Example secretless AI agent sandbox (no direct internet, no real keys)
+  agent-sandbox:
+    image: python:3.12-slim
+    depends_on:
+      - egressgate-proxy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Sandbox receives only proxy pointer + CA cert; mint session via Control Plane API
+      SSL_CERT_FILE: /etc/ssl/certs/egressgate/egressgate-ca.crt
+      REQUESTS_CA_BUNDLE: /etc/ssl/certs/egressgate/egressgate-ca.crt
+    volumes:
+      - egressgate-ca:/etc/ssl/certs/egressgate:ro
+    networks:
+      - sandbox-internal
+    command: ["sleep", "infinity"]
+
+networks:
+  # internal: true prevents direct internet access; agent must go through egressgate-proxy
+  sandbox-internal:
+    internal: true
+  internet-egress:
+    driver: bridge
+
+volumes:
+  egressgate-ca:
