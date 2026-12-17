@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.png" alt="EgressGate Official Icon" width="110" />
+  <img src="docs/assets/logo.png" alt="EgressGate Official Icon" width="96" />
 </p>
 
 <h1 align="center">EgressGate</h1>
@@ -52,7 +52,11 @@ For verified test outcomes and live red-team probe scores, see **[Security Resul
 ## System Architecture
 
 <p align="center">
-  <img src="docs/assets/architecture.png" alt="Figure 1: EgressGate Secretless Egress Proxy & Credential Broker Architecture" width="100%" />
+  <img src="docs/assets/architecture.png" alt="EgressGate Secretless Egress Proxy & Credential Broker Architecture" width="100%" />
+</p>
+
+<p align="center">
+  <em><strong>Figure 1: EgressGate Secretless Egress Proxy &amp; Credential Broker Architecture</strong></em>
 </p>
 
 ### Step-by-Step Architecture Flow
