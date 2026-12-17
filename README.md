@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="docs/RESULTS.md">Security Results &amp; Probe Scorecard</a> &bull;
+  <a href="docs/EgressGate_Technical_Documentation.pdf">Technical Documentation (PDF)</a> &bull;
   <a href="docs/TECHNICAL_DOCUMENTATION.md">Technical Documentation</a> &bull;
   <a href="policy.example.yaml">Example Policy</a> &bull;
   <a href="docker/docker-compose.yml">Docker Compose Isolation</a> &bull;
@@ -232,6 +233,7 @@ egressgate probe --policy policy.yaml --json
 ## Documentation & Results
 
 * **[Security Results & Probe Scorecard (`docs/RESULTS.md`)](docs/RESULTS.md):** Full results table for all 10 live red-team probes, all 11 unit/E2E TLS MITM & streaming tests, and `egressgate exec` secret-stripping verification.
+* **[Technical Documentation PDF (`docs/EgressGate_Technical_Documentation.pdf`)](docs/EgressGate_Technical_Documentation.pdf):** Polished technical documentation covering the system architecture, request pipeline, credential brokering, SSRF and TLS controls, DLP, control plane, and verification.
 * **[Technical Documentation (`docs/TECHNICAL_DOCUMENTATION.md`)](docs/TECHNICAL_DOCUMENTATION.md):** Threat model, 6-stage egress pipeline internals, policy schema reference, Control Plane REST API specification, and JSONL audit log schema.
 
 ---
